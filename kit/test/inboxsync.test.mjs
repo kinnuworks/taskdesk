@@ -335,6 +335,20 @@ test('gmailReply modes: Reply only to the sender, Forward with its block, typed 
   assert.match(body(fwd), /Erste Mail$/)
 })
 
+test('splitAddresses: a comma between escaped quotes in a quoted name stays in that name', () => {
+  const bob = String.raw`"Robert \"Bob, Jr.\" Smith" <bob@example.com>`
+  assert.deepEqual(s.splitAddresses(`${bob}, Ann <ann@example.com>`), [bob, 'Ann <ann@example.com>'])
+  assert.deepEqual(s.splitAddresses(String.raw`"Robert \"Bob\" Smith" <bob@example.com>, c@example.com`), [String.raw`"Robert \"Bob\" Smith" <bob@example.com>`, 'c@example.com'])
+  assert.deepEqual(s.splitAddresses('A <a@example.com>, "B, C" <b@example.com>'), ['A <a@example.com>', '"B, C" <b@example.com>'])
+  // Reply all from Ann's mail to the person and Ann: the person is not put in Cc of their own reply.
+  const h = (n, v) => ({ name: n, value: v })
+  const th = { messages: [{ id: 'a', labelIds: ['INBOX'], payload: { headers: [h('From', 'Ann <ann@example.com>'), h('To', `${bob}, ann@example.com`), h('Subject', 'Plan'), h('Message-ID', '<a@mail>')] } }] }
+  const r = s.gmailReply(th, 'bob@example.com', 'ok')
+  assert.deepEqual([r.to, r.cc], [['Ann <ann@example.com>'], []])
+  // New mail takes such a name as one recipient.
+  assert.deepEqual(s.gmailNew({ to: `${bob}, ann@example.com`, text: 'x' }).to, ['"Robert Bob, Jr. Smith" <bob@example.com>', 'ann@example.com'])
+})
+
 test('mailParts: HTML, plain text, attachments and inline images apart', () => {
   const b = t => Buffer.from(t, 'utf8').toString('base64url')
   const p = s.mailParts({ mimeType: 'multipart/mixed', parts: [

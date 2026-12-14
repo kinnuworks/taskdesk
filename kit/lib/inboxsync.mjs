@@ -855,13 +855,17 @@ export async function readable({ fetcher = fetch, dir = CONFIG_DIR } = {}) {
 
 // ---- sending (the person's Send: exactly the approved text, in the same conversation) ----
 
-/** "A <a@x>, \"B, C\" <b@x>" → its addresses, commas inside quotes kept. */
+/** "A <a@x>, \"B, C\" <b@x>" → its addresses, commas inside quotes kept. A quoted name may hold escaped quotes
+ *  ("Robert \"Bob, Jr.\" Smith" <bob@x>), as in parseAddress and the web's splitAddressList. */
 export function splitAddresses(v) {
   const out = []
   let cur = ''
   let quoted = false
+  let escaped = false
   for (const ch of String(v ?? '')) {
-    if (ch === '"') quoted = !quoted
+    if (escaped) escaped = false
+    else if (quoted && ch === '\\') escaped = true
+    else if (ch === '"') quoted = !quoted
     if (ch === ',' && !quoted) {
       if (cur.trim()) out.push(cur.trim())
       cur = ''
